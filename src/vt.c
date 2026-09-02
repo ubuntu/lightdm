@@ -180,10 +180,53 @@ vt_get_unused (void)
     return number;
 }
 
+#ifdef __linux__
+/* VT number -> file descriptor we hold open on it */
+static GHashTable *held_vts = NULL;
+#endif
+
+/* Keep reserved VTs open so logind sees them as busy and doesn't start an
+ * autovt getty on one before our display server has opened it */
+static void
+vt_hold (gint number)
+{
+#ifdef __linux__
+    if (getuid () != 0)
+        return;
+
+    g_autofree gchar *path = g_strdup_printf ("/dev/tty%d", number);
+    int fd = g_open (path, O_RDONLY | O_NOCTTY | O_CLOEXEC, 0);
+    if (fd < 0)
+    {
+        g_warning ("Error opening %s: %s", path, strerror (errno));
+        return;
+    }
+
+    if (!held_vts)
+        held_vts = g_hash_table_new (g_direct_hash, g_direct_equal);
+    g_hash_table_insert (held_vts, GINT_TO_POINTER (number), GINT_TO_POINTER (fd));
+#endif
+}
+
+static void
+vt_release (gint number)
+{
+#ifdef __linux__
+    gpointer fd;
+    if (held_vts && g_hash_table_lookup_extended (held_vts, GINT_TO_POINTER (number), NULL, &fd))
+    {
+        close (GPOINTER_TO_INT (fd));
+        g_hash_table_remove (held_vts, GINT_TO_POINTER (number));
+    }
+#endif
+}
+
 void
 vt_ref (gint number)
 {
     g_debug ("Using VT %d", number);
+    if (!vt_is_used (number))
+        vt_hold (number);
     used_vts = g_list_append (used_vts, GINT_TO_POINTER (number));
 }
 
@@ -192,4 +235,6 @@ vt_unref (gint number)
 {
     g_debug ("Releasing VT %d", number);
     used_vts = g_list_remove (used_vts, GINT_TO_POINTER (number));
+    if (!vt_is_used (number))
+        vt_release (number);
 }

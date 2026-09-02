@@ -262,6 +262,10 @@ open_wrapper (const char *func, const char *pathname, int flags, mode_t mode)
         return tty_fd;
     }
 
+    /* Don't touch the host's VTs (lightdm holds reserved ones open) */
+    if (g_str_has_prefix (pathname, "/dev/tty") && g_ascii_isdigit (pathname[strlen ("/dev/tty")]))
+        return _open ("/dev/null", flags, mode);
+
     g_autofree gchar *new_path = redirect_path (pathname);
     return _open (new_path, flags, mode);
 }
