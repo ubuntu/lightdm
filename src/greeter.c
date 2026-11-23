@@ -205,6 +205,15 @@ greeter_set_hint (Greeter *greeter, const gchar *name, const gchar *value)
     g_hash_table_insert (priv->hints, g_strdup (name), g_strdup (value));
 }
 
+static void handle_cancel_authentication (Greeter *greeter);
+
+void
+greeter_cancel_authentication (Greeter *greeter)
+{
+    g_return_if_fail (greeter != NULL);
+    handle_cancel_authentication (greeter);
+}
+
 static void *
 secure_malloc (Greeter *greeter, size_t n)
 {

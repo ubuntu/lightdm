@@ -72,6 +72,7 @@ void display_server_disconnect_session (DisplayServer *server, Session *session)
 void display_server_stop (DisplayServer *server);
 
 gboolean display_server_get_is_stopping (DisplayServer *server);
+gboolean display_server_get_is_stopped (DisplayServer *server);
 
 G_END_DECLS
 

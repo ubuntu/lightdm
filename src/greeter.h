@@ -68,6 +68,8 @@ void greeter_idle (Greeter *greeter);
 
 void greeter_reset (Greeter *greeter);
 
+void greeter_cancel_authentication (Greeter *greeter);
+
 gboolean greeter_get_guest_authenticated (Greeter *greeter);
 
 Session *greeter_take_authentication_session (Greeter *greeter);

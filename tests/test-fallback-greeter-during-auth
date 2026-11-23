@@ -1,0 +1,2 @@
+#!/bin/sh
+./src/dbus-env ./src/test-runner fallback-greeter-during-auth test-wayland-greeter

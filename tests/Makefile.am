@@ -256,7 +256,9 @@ TESTS = \
 	test-wayland-session \
 	test-invalid-seat \
 	test-seatdefaults-still-supported \
-	test-change-home-dir-on-session
+	test-change-home-dir-on-session \
+	test-fallback-greeter \
+	test-fallback-greeter-during-auth
 
 #	test-switch-to-greeter-return-session-repeat
 #	test-session-exit-error
@@ -648,4 +650,6 @@ EXTRA_DIST = \
 	scripts/xremote-login-logout.conf \
 	scripts/xserver-config.conf \
 	scripts/xserver-fail-start.conf \
-	scripts/xserver-no-share.conf
+	scripts/xserver-no-share.conf \
+	scripts/fallback-greeter.conf \
+	scripts/fallback-greeter-during-auth.conf

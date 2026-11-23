@@ -146,14 +146,24 @@ display_server_stop (DisplayServer *server)
 gboolean
 display_server_get_is_stopping (DisplayServer *server)
 {
-    DisplayServerPrivate *priv = display_server_get_instance_private (server);
     g_return_val_if_fail (server != NULL, FALSE);
+    DisplayServerPrivate *priv = display_server_get_instance_private (server);
     return priv->stopping;
+}
+
+gboolean
+display_server_get_is_stopped (DisplayServer *server)
+{
+    g_return_val_if_fail (server != NULL, TRUE);
+    DisplayServerPrivate *priv = display_server_get_instance_private (server);
+    return priv->stopped;
 }
 
 static void
 display_server_real_stop (DisplayServer *server)
 {
+    DisplayServerPrivate *priv = display_server_get_instance_private (server);
+    priv->stopped = TRUE;
     g_signal_emit (server, signals[STOPPED], 0);
 }
 
