@@ -69,6 +69,9 @@ typedef struct
     /* TRUE if stopped */
     gboolean stopped;
 
+    /* TRUE if using fallback greeter, after problems with the main one */
+    gboolean using_fallback_greeter;
+
     /* The greeter to be started to replace the current one */
     GreeterSession *replacement_greeter;
 } SeatPrivate;
@@ -506,7 +509,7 @@ display_server_stopped_cb (DisplayServer *display_server, Seat *seat)
 
         /* Stop seat if this is the only display server and it failed to start a greeter */
         if (is_failed_greeter &&
-            g_list_length (priv->display_servers) == 0)
+            g_list_length (priv->display_servers) == 0 && !priv->stopping)
         {
             l_debug (seat, "Stopping; greeter display server failed to start");
             seat_stop (seat);
@@ -521,6 +524,7 @@ display_server_stopped_cb (DisplayServer *display_server, Seat *seat)
         if (!active_session || session_get_display_server (active_session) == display_server)
         {
             l_debug (seat, "Active display server stopped, starting greeter");
+
             if (!seat_switch_to_greeter (seat))
             {
                 l_debug (seat, "Stopping; failed to start a greeter");
@@ -772,9 +776,48 @@ session_authentication_complete_cb (Session *session, Seat *seat)
     }
 }
 
-static void
-session_stopped_cb (Session *session, Seat *seat)
+static gboolean
+try_start_fallback_greeter (Seat *seat, Session *session)
 {
+    SeatPrivate *priv = seat_get_instance_private (seat);
+
+    const gchar *fallback_greeter = seat_get_string_property (seat, "greeter-session-fallback");
+    if (!fallback_greeter || !fallback_greeter[0])
+        return FALSE;
+
+    if (priv->using_fallback_greeter)
+    {
+        l_debug (seat, "Fallback greeter failed too");
+        return FALSE;
+    }
+
+    priv->using_fallback_greeter = TRUE;
+
+    seat_set_property (seat, "greeter-session", fallback_greeter);
+
+    DisplayServer *display_server = session_get_display_server (session);
+
+    if (display_server && !display_server_get_is_stopping (display_server) &&
+        !display_server_get_is_stopped (display_server) &&
+        !SEAT_GET_CLASS (seat)->display_server_is_used (seat, display_server))
+    {
+        /* The stopped callback starts the replacement greeter. */
+        display_server_stop (display_server);
+    }
+    else if (!seat_switch_to_greeter (seat))
+    {
+        l_debug (seat, "Failed to start a fallback greeter");
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static void
+session_stopped_cb (Session *stopped_session, Seat *stopped_seat)
+{
+    g_autoptr(Seat) seat = g_object_ref (stopped_seat);
+    g_autoptr(Session) session = stopped_session;
     SeatPrivate *priv = seat_get_instance_private (seat);
 
     l_debug (seat, "Session stopped");
@@ -799,11 +842,16 @@ session_stopped_cb (Session *session, Seat *seat)
         if (script)
             run_script (seat, display_server, script, session_get_user (session), session_get_home_directory (session));
     }
+    else
+    {
+        /* A remaining PAM session may prevent the display server from stopping */
+        Greeter *greeter = greeter_session_get_greeter (GREETER_SESSION (session));
+        greeter_cancel_authentication (greeter);
+    }
 
     if (priv->stopping)
     {
         check_stopped (seat);
-        g_object_unref (session);
         return;
     }
 
@@ -855,8 +903,10 @@ session_stopped_cb (Session *session, Seat *seat)
     /* If this is the greeter and nothing else is running then stop the seat */
     else if (IS_GREETER_SESSION (session) &&
         !greeter_get_start_session (greeter_session_get_greeter (GREETER_SESSION (session))) &&
-        g_list_length (priv->display_servers) == 1 &&
-        g_list_nth_data (priv->display_servers, 0) == display_server)
+        ((g_list_length (priv->display_servers) == 1 &&
+        g_list_nth_data (priv->display_servers, 0) == display_server) ||
+        g_list_length (priv->display_servers) == 0) &&
+        !try_start_fallback_greeter (seat, session))
     {
         l_debug (seat, "Stopping; failed to start a greeter");
         seat_stop (seat);
@@ -872,8 +922,10 @@ session_stopped_cb (Session *session, Seat *seat)
         }
     }
 
+    if (priv->stopped)
+        return;
+
     g_signal_emit (seat, signals[SESSION_REMOVED], 0, session);
-    g_object_unref (session);
 
     /* Stop the display server if no-longer required */
     if (display_server && !display_server_get_is_stopping (display_server) &&
@@ -1272,6 +1324,12 @@ create_greeter_session (Seat *seat)
 
     set_session_env (SESSION (greeter_session));
     session_set_env (SESSION (greeter_session), "XDG_SESSION_CLASS", "greeter");
+
+    if (priv->using_fallback_greeter)
+    {
+        l_debug (seat, "Using a fallback greeter session");
+        session_set_env (SESSION (greeter_session), "LIGHTDM_USING_FALLBACK_GREETER", "1");
+    }
 
     session_set_pam_service (SESSION (greeter_session), seat_get_string_property (seat, "pam-greeter-service"));
     if (getuid () == 0)
@@ -1810,6 +1868,9 @@ seat_real_display_server_is_used (Seat *seat, DisplayServer *display_server)
 
         DisplayServer *d = session_get_display_server (session);
         if (!d)
+            continue;
+
+        if (session_get_is_stopping (session))
             continue;
 
         if (d == display_server || display_server_get_parent (d) == display_server)
