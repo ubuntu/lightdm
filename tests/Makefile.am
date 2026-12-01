@@ -253,6 +253,8 @@ TESTS = \
 	test-unity \
 	test-wayland-autologin \
 	test-wayland-greeter \
+	test-wayland-greeter-vt \
+	test-wayland-greeter-vt-source-exit \
 	test-wayland-session \
 	test-wayland-vt-timeout \
 	test-wayland-vt-greeter-crash \
@@ -623,6 +625,8 @@ EXTRA_DIST = \
 	scripts/vnc-open-file-descriptors.conf \
 	scripts/wayland-autologin.conf \
 	scripts/wayland-greeter.conf \
+	scripts/wayland-greeter-vt.conf \
+	scripts/wayland-greeter-vt-source-exit.conf \
 	scripts/wayland-session.conf \
 	scripts/wayland-vt-timeout.conf \
 	scripts/wayland-vt-greeter-crash.conf \

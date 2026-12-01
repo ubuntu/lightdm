@@ -67,7 +67,8 @@ typedef struct
     Session *session_to_activate;
     Session *waiting_for_vt;
     Session *vt_greeter;
-    DisplayServer *vt_greeter_display;
+    DisplayServer *vt_source_display;
+    gint vt_source_number;
     guint vt_poll_source;
     gint64 vt_deadline;
 
@@ -270,14 +271,14 @@ cancel_vt_wait (SeatPrivate *priv)
         g_clear_object (&priv->session_to_activate);
     priv->waiting_for_vt = NULL;
     priv->vt_greeter = NULL;
-    g_clear_object (&priv->vt_greeter_display);
+    g_clear_object (&priv->vt_source_display);
 }
 
 static void
 lock_superseded_vt_session (SeatPrivate *priv, Session *next_session)
 {
     Session *session = priv->waiting_for_vt;
-    if (session && session != next_session && session != priv->active_session &&
+    if (session && !IS_GREETER_SESSION (session) && session != next_session && session != priv->active_session &&
         !session_get_is_stopping (session))
         session_lock (session);
 }
@@ -288,6 +289,9 @@ seat_set_active_session (Seat *seat, Session *session)
     SeatPrivate *priv = seat_get_instance_private (seat);
 
     g_return_if_fail (seat != NULL);
+
+    if (priv->vt_poll_source && session == priv->waiting_for_vt && IS_GREETER_SESSION (session))
+        return;
 
     lock_superseded_vt_session (priv, session);
     if (session == priv->vt_greeter && priv->waiting_for_vt)
@@ -564,7 +568,7 @@ display_server_stopped_cb (DisplayServer *display_server, Seat *seat)
         Session *active_session = seat_get_active_session (seat);
         gboolean restart_greeter = !active_session || session_get_display_server (active_session) == display_server;
         if (priv->waiting_for_vt && priv->waiting_for_vt == priv->session_to_activate &&
-            display_server == priv->vt_greeter_display)
+            display_server == priv->vt_source_display)
             restart_greeter = FALSE;
         else if (!active_session && priv->vt_greeter && !priv->waiting_for_vt)
             restart_greeter = vt_get_active () == display_server_get_vt (display_server);
@@ -730,7 +734,7 @@ poll_wayland_vt (gpointer data)
     gint active = vt_get_active ();
     gint vt = session ? display_server_get_vt (session_get_display_server (session)) : -1;
 
-    if (active > 0 && active != display_server_get_vt (priv->vt_greeter_display) && active != vt)
+    if (active > 0 && active != priv->vt_source_number && active != vt)
     {
         priv->vt_poll_source = g_timeout_add (INACTIVE_VT_POLL_INTERVAL_MS, poll_wayland_vt, seat);
         return G_SOURCE_REMOVE;
@@ -751,10 +755,10 @@ poll_wayland_vt (gpointer data)
 
     if (session_get_is_stopping (session))
         return G_SOURCE_CONTINUE;
-    if (display_server_get_is_stopping (priv->vt_greeter_display) &&
-        g_list_find (priv->display_servers, priv->vt_greeter_display))
+    if (display_server_get_is_stopping (priv->vt_source_display) &&
+        g_list_find (priv->display_servers, priv->vt_source_display))
         return G_SOURCE_CONTINUE;
-    if (priv->vt_greeter && active != vt && g_get_monotonic_time () < priv->vt_deadline && vt_is_in_text_mode (vt))
+    if ((priv->vt_greeter || IS_GREETER_SESSION (session)) && active != vt && g_get_monotonic_time () < priv->vt_deadline && vt_is_in_text_mode (vt))
         return G_SOURCE_CONTINUE;
 
     priv->vt_poll_source = 0;
@@ -769,16 +773,21 @@ activate_started_session (Seat *seat, Session *session)
     DisplayServer *server = session_get_display_server (session);
     lock_superseded_vt_session (priv, session);
     cancel_vt_wait (priv);
-    if (!IS_GREETER_SESSION (session) && IS_WAYLAND_SESSION (server))
+    if (IS_WAYLAND_SESSION (server))
     {
         gint vt = display_server_get_vt (server);
-        Session *greeter = vt > 0 ? seat_get_active_session (seat) : NULL;
-        DisplayServer *greeter_display = IS_GREETER_SESSION (greeter) ? session_get_display_server (greeter) : NULL;
-        if (greeter_display && display_server_get_vt (greeter_display) != vt && vt_is_in_text_mode (vt))
+        Session *source = vt > 0 ? seat_get_active_session (seat) : NULL;
+        DisplayServer *source_display = source ? session_get_display_server (source) : NULL;
+        if (source_display && IS_GREETER_SESSION (source) != IS_GREETER_SESSION (session) &&
+            display_server_get_vt (source_display) != vt && vt_is_in_text_mode (vt))
         {
+            if (IS_GREETER_SESSION (source))
+                priv->vt_greeter = source;
+            else
+                session_lock (source);
             priv->waiting_for_vt = session;
-            priv->vt_greeter = greeter;
-            priv->vt_greeter_display = g_object_ref (greeter_display);
+            priv->vt_source_display = g_object_ref (source_display);
+            priv->vt_source_number = display_server_get_vt (source_display);
             priv->vt_deadline = g_get_monotonic_time () + VT_READY_TIMEOUT_US;
             priv->vt_poll_source = g_timeout_add (VT_POLL_INTERVAL_MS, poll_wayland_vt, seat);
             return;
