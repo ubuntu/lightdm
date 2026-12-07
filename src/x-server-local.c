@@ -156,14 +156,16 @@ display_number_in_use (guint display_number)
 static guint
 x_server_local_get_unused_display_number (gint desired_display_number)
 {
-    // First attempt to use the requested display number
-    if (desired_display_number >= 0) {
-      if (!display_number_in_use (desired_display_number)) {
-	return desired_display_number;
-      }
+    /* First attempt to use the requested display number */
+    if (desired_display_number >= 0)
+    {
+        if (!display_number_in_use (desired_display_number))
+        {
+            return desired_display_number;
+        }
     }
 
-    // Else fall back
+    /* Else fall back */
     guint number = config_get_integer (config_get_instance (), "LightDM", "minimum-display-number");
     while (display_number_in_use (number))
         number++;
