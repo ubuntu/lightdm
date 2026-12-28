@@ -1001,9 +1001,10 @@ static void
 session_init (Session *session)
 {
     SessionPrivate *priv = session_get_instance_private (session);
+    gboolean backup_logs = config_get_boolean (config_get_instance (), "LightDM", "backup-logs");
 
     priv->log_filename = g_strdup (".xsession-errors");
-    priv->log_mode = LOG_MODE_BACKUP_AND_TRUNCATE;
+    priv->log_mode = backup_logs ? LOG_MODE_BACKUP_AND_TRUNCATE : LOG_MODE_APPEND;
     priv->to_child_input = -1;
     priv->from_child_output = -1;
 }
