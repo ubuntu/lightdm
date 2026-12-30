@@ -6,6 +6,6 @@ includedir=@includedir@
 Name: liblightdm-gobject
 Description: LightDM client library
 Version: @VERSION@
-Requires.private: glib-2.0 gio-2.0 gio-unix-2.0 gobject-2.0 libxklavier x11
+Requires.private: glib-2.0 gio-2.0 gio-unix-2.0 gobject-2.0 xkbcommon xkbcommon-x11 xkbregistry x11
 Libs: -L${libdir} -llightdm-gobject-1
 Cflags: -I${includedir}/lightdm-gobject-1
