@@ -97,6 +97,7 @@ lightdm_get_layout
 lightdm_layout_get_name
 lightdm_layout_get_short_description
 lightdm_layout_get_description
+lightdm_layout_get_variant
 <SUBSECTION Standard>
 glib_autoptr_cleanup_LightDMLayout
 LIGHTDM_IS_LAYOUT
