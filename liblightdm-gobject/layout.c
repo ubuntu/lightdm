@@ -68,7 +68,12 @@ static LightDMLayout *default_layout = NULL;
 static void
 create_layout (struct rxkb_layout *item)
 {
-    LightDMLayout *layout = g_object_new (LIGHTDM_TYPE_LAYOUT, "name", rxkb_layout_get_name(item), "short-description", rxkb_layout_get_brief(item), "description", rxkb_layout_get_description(item), "variant", rxkb_layout_get_variant(item), NULL);
+    LightDMLayout *layout = g_object_new (LIGHTDM_TYPE_LAYOUT,
+                                          "name", rxkb_layout_get_name (item),
+                                          "short-description", rxkb_layout_get_brief (item),
+                                          "description", rxkb_layout_get_description (item),
+                                          "variant", rxkb_layout_get_variant (item),
+                                          NULL);
     layouts = g_list_append (layouts, layout);
 }
 
@@ -90,39 +95,46 @@ lightdm_get_layouts (void)
         return NULL;
 
     xcb_connection_t* xcb_connection = xcb_connect (NULL, NULL);
-    int err = xcb_connection_has_error(xcb_connection);
+    int err = xcb_connection_has_error (xcb_connection);
     if (err)
         return NULL;
 
-    xkb_context = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
-    if(!xkb_context)
+    xkb_context = xkb_context_new (XKB_CONTEXT_NO_DEFAULT_INCLUDES);
+    if (!xkb_context)
         return NULL;
 
-    err = xkb_x11_setup_xkb_extension(xcb_connection, XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION, XKB_X11_SETUP_XKB_EXTENSION_NO_FLAGS, NULL, NULL, NULL, NULL);
-    if(err == 0)  // returns 1 on success
+    err = xkb_x11_setup_xkb_extension (xcb_connection,
+                                       XKB_X11_MIN_MAJOR_XKB_VERSION,
+                                       XKB_X11_MIN_MINOR_XKB_VERSION,
+                                       XKB_X11_SETUP_XKB_EXTENSION_NO_FLAGS,
+                                       NULL, NULL, NULL, NULL);
+    if (err == 0)  // returns 1 on success
         return NULL;
 
-    int32_t device_id = xkb_x11_get_core_keyboard_device_id(xcb_connection);
-    if(device_id < 0)
+    int32_t device_id = xkb_x11_get_core_keyboard_device_id (xcb_connection);
+    if (device_id < 0)
         return NULL;
 
-    xkb_keymap = xkb_x11_keymap_new_from_device(xkb_context, xcb_connection, device_id, XKB_KEYMAP_COMPILE_NO_FLAGS);
-    if(!xkb_keymap)
+    xkb_keymap = xkb_x11_keymap_new_from_device (xkb_context,
+                                                 xcb_connection,
+                                                 device_id,
+                                                 XKB_KEYMAP_COMPILE_NO_FLAGS);
+    if (!xkb_keymap)
         return NULL;
 
-    xkb_state = xkb_x11_state_new_from_device(xkb_keymap, xcb_connection, device_id);
-    if(!xkb_state)
+    xkb_state = xkb_x11_state_new_from_device (xkb_keymap, xcb_connection, device_id);
+    if (!xkb_state)
         return NULL;
 
     rxkb_context = rxkb_context_new (RXKB_CONTEXT_NO_FLAGS);
-    if (!rxkb_context_parse_default_ruleset(rxkb_context))
+    if (!rxkb_context_parse_default_ruleset (rxkb_context))
         return NULL;
 
-    rxkb_layout = rxkb_layout_first(rxkb_context);
-    while(rxkb_layout != NULL)
+    rxkb_layout = rxkb_layout_first (rxkb_context);
+    while (rxkb_layout != NULL)
     {
-        create_layout(rxkb_layout);
-        rxkb_layout = rxkb_layout_next(rxkb_layout);
+        create_layout (rxkb_layout);
+        rxkb_layout = rxkb_layout_next (rxkb_layout);
     }
 
     have_layouts = TRUE;
@@ -144,8 +156,8 @@ lightdm_set_layout (LightDMLayout *dmlayout)
 
     g_debug ("Setting keyboard layout to '%s'", lightdm_layout_get_name (dmlayout));
 
-    g_autofree gchar *layout = g_strdup(lightdm_layout_get_name (dmlayout));
-    g_autofree gchar *variant = g_strdup(lightdm_layout_get_variant (dmlayout));
+    g_autofree gchar *layout = g_strdup (lightdm_layout_get_name (dmlayout));
+    g_autofree gchar *variant = g_strdup (lightdm_layout_get_variant (dmlayout));
 
     if (layouts && xkb_keymap)
     {
@@ -154,9 +166,9 @@ lightdm_set_layout (LightDMLayout *dmlayout)
 
     // We used to use libxklavier, which called xmodmap - we can use setxkbmap.
     char cmd[1024];
-    g_snprintf(cmd, sizeof(cmd), "setxkbmap %s %s", layout, variant ? variant : "");
-    if (system(cmd) != 0)
-        g_warning("Error executing setxkbmap command.");
+    g_snprintf (cmd, sizeof (cmd), "setxkbmap %s %s", layout, variant ? variant : "");
+    if (system (cmd) != 0)
+        g_warning ("Error executing setxkbmap command.");
 }
 
 /**
@@ -173,8 +185,8 @@ lightdm_get_layout (void)
 
     if (layouts && xkb_keymap && !default_layout)
     {
-        xkb_layout_index_t idx = xkb_state_serialize_layout(xkb_state, XKB_STATE_LAYOUT_EFFECTIVE);
-        g_autofree gchar *full_name = g_strdup(xkb_keymap_layout_get_name(xkb_keymap, idx));
+        xkb_layout_index_t idx = xkb_state_serialize_layout (xkb_state, XKB_STATE_LAYOUT_EFFECTIVE);
+        g_autofree gchar *full_name = g_strdup (xkb_keymap_layout_get_name (xkb_keymap, idx));
 
         for (GList *item = layouts; item; item = item->next)
         {
@@ -249,6 +261,8 @@ lightdm_layout_get_description (LightDMLayout *layout)
  * Get the variant of a layout.
  *
  * Return value: The variant string of the layout
+ *
+ * Since: 1.34.0
  **/
 const gchar *
 lightdm_layout_get_variant (LightDMLayout *layout)
