@@ -94,7 +94,7 @@ lightdm_get_layouts (void)
     if (err)
         return NULL;
 
-    xkb_context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+    xkb_context = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
     if(!xkb_context)
         return NULL;
 
