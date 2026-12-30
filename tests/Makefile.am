@@ -137,6 +137,7 @@ TESTS = \
 	test-shared-data-session-to-greeter \
 	test-shared-data-session-to-greeter-autologin \
 	test-shared-data-invalid-user \
+	test-shutdown-greeter-delay \
 	test-upstart-autologin \
 	test-upstart-login \
 	test-dbus \
@@ -552,6 +553,7 @@ EXTRA_DIST = \
 	scripts/script-hook-session-setup-missing.conf \
 	scripts/seatdefaults-still-supported.conf \
 	scripts/sessions.conf \
+	scripts/shutdown-greeter-delay.conf \
 	scripts/session-greeter.conf \
 	scripts/session-greeter-allow-guest.conf \
 	scripts/session-greeter-autologin.conf \
